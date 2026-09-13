@@ -53,13 +53,14 @@ inline bool  path_translator_base::CallInfo::GetCurrentDir(const T*& arg, char t
     if(this->bAbsolutePath) // This argument is an absolute path?
     {
         // Get current directory assuming argument is the fullpath
-        currdir = GetCurrentDir( (const char*) arg, plugin_ptr->loader->gamepath, -1);
+        //
+        const T* relative = GetCurrentDir(arg, GetGamePathFor(arg), -1);
 
         // If could get the currdir, set up some stuff and go ahead on the translation
         // For SetDir, if currdir is empty, that means it should chdir into base dir, so don't touch it
-        if(currdir && (!bSetDir || currdir[0] != 0))
+        if(relative && (!bSetDir || relative[0] != 0))
         {
-            arg = (T*) currdir;
+            arg = relative;
             currdir = 0;
             bCheckModules = true;
         }
