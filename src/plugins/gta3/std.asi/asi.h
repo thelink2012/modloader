@@ -122,8 +122,14 @@ class ThePlugin : public modloader::basic_plugin
         typedef std::list<CsInfo>       CsInfoList;
         
         // CLEO.ASI version
-        int iCleoVersion;
-        bool bHasNoCleoFolder;
+        int iCleoVersion = 0;
+        bool bHasNoCleoFolder = false;
+
+        // CLEO data folder. Can be root\cleo or relative to cleo.asi (CLEO 5)
+        std::string cleoFolder;
+
+        // CLEO 5.0 or newer (support for relocatable CLEO folder and cleo_plugins)
+        bool IsCLEO5() const { return iCleoVersion >= 0x05000000; }
 
         // Set to true when loading - do not translate relative paths, as we're chdir'd into modloader already
         // Set by the DLL Load Notification
