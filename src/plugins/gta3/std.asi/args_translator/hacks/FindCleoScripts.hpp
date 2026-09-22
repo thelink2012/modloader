@@ -171,6 +171,12 @@ namespace hacks
             // Get path in iterator compatible with what CLEO.asi expects to receive
             char* GetCleoCompatiblePath(char* buf)
             {
+                // CLEO 5 allows relocating the CLEO folder out of the game root 
+                // (e.g. to scripts\cleo), which breaks the "..\" form, 
+                // so always prefer the absolute path.
+                if(plugin_ptr->cast<ThePlugin>().IsCLEO5())
+                    return GetFullPath(buf);
+
                 // CLEO 4.3 needs a existing CLEO folder for the path relativity to work
                 if(plugin_ptr->cast<ThePlugin>().iCleoVersion > 0x401011E && plugin_ptr->cast<ThePlugin>().bHasNoCleoFolder)
                     return GetFullPath(buf);

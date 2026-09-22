@@ -142,12 +142,32 @@ inline void path_translator_base::CallInfo::TranslatePathForMainExecutable(const
                 }
             };
             
+            auto CheckCleoFolder = [&]()
+            {
+                auto& cleoDir = plugin_ptr->cast<ThePlugin>().cleoFolder;
+
+                if(!bSet && !cleoDir.empty())
+                {
+                    struct PathBase { std::string translationPath; } cleo;
+                    cleo.translationPath = cleoDir;
+                    bSet = CxBuildPath(p, cleo, currdir, arg, build_path, false);
+                }
+            };
+
             // Run the tries by priority based on what is the caller
             if(asi->bIsCleo)
             {
                 // Cleo scripts first
                 CheckCleoScripts();
                 CheckASI();
+
+                // File operations worked only by accident in some legacy CLEO scripts, 
+                // because modloader added CLEO folder containing .cleo plugins to search path. 
+                // As CLEO5 moved them to cleo_plugins, we need to keep
+                // searching there to preserve backward compatibility.
+                // https://github.com/cleolibrary/CLEO5/issues/589
+                if(plugin_ptr->cast<ThePlugin>().IsCLEO5())
+                    CheckCleoFolder();
             }
             else
             {

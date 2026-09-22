@@ -243,10 +243,23 @@ void ThePlugin::LocateCleo()
                     this->iCleoVersion = CLEO_GetVersion? CLEO_GetVersion() : 0;
                 
                     Log("CLEO library version %X found at \"%s\"", iCleoVersion, p);
-                    if(this->bHasNoCleoFolder = !IsPath((std::string(loader->gamepath) + "./CLEO/").c_str()))
-                        Log("Warning: No CLEO folder found, may cause problems");
                 
                     this->asiList.emplace_back(p, nullptr, hCleo);
+
+                    // assume CLEO directory is located in root by default 
+                    this->cleoFolder = std::string(loader->gamepath) + "cleo";
+                    
+                    // Try asking newer CLEO 5 where its folder it located
+                    auto CLEO_GetCleoDirectory = (const char* (__stdcall*)()) GetProcAddress(hCleo, "_CLEO_GetCleoDirectory@0");
+                    if(CLEO_GetCleoDirectory)
+                    {
+                        if(const char* cleoDir = CLEO_GetCleoDirectory())
+                            this->cleoFolder = cleoDir;
+                    }
+
+                    if(this->bHasNoCleoFolder = !IsPath((this->cleoFolder + "\\").c_str()))
+                        Log("Warning: No CLEO folder found, may cause problems");
+
                     this->asiList.back().PatchImports();
                 }
             }
