@@ -125,7 +125,8 @@ class ThePlugin : public modloader::basic_plugin
         int iCleoVersion = 0;
         bool bHasNoCleoFolder = false;
 
-        // CLEO data folder. Can be root\cleo or relative to cleo.asi (CLEO 5)
+        // Absolute path to the CLEO data folder, without a trailing path separator. 
+        // Can be ("<game>\cleo") or relative to cleo.asi ("<game>\scripts\cleo")
         std::string cleoFolder;
 
         // CLEO 5.0 or newer (support for relocatable CLEO folder and cleo_plugins)
