@@ -44,6 +44,20 @@ inline bool  path_translator_base::CallInfo::CxBuildPath(T* p, const M& module, 
 }
 
 
+/*
+ *  If @arg is a path inside the CLEO folder, returns the part after the folder
+ *  (e.g. "<game>\scripts\cleo\foo\bar.ini" gives "foo\bar.ini"), otherwise returns an empty string
+ */
+template<class T>
+inline std::basic_string<T> path_translator_base::CallInfo::GetPathInsideCleoFolder(const T* arg)
+{
+    const std::basic_string<T> absolute = IsAbsolutePath(arg)? std::basic_string<T>(arg)
+                                                            : std::basic_string<T>(GetGamePathFor(arg)) + arg;
+    const T* const inside = GetPathRelativeTo(absolute, std::basic_string<T>(GetCleoFolderFor(arg)));
+    return inside? std::basic_string<T>(inside) : std::basic_string<T>();
+}
+
+
 // Helper for proper GetCurrentDir
 template<class T>
 inline bool  path_translator_base::CallInfo::GetCurrentDir(const T*& arg, char type, const char*& currdir, char buffer[MAX_PATH])
@@ -53,13 +67,13 @@ inline bool  path_translator_base::CallInfo::GetCurrentDir(const T*& arg, char t
     if(this->bAbsolutePath) // This argument is an absolute path?
     {
         // Get current directory assuming argument is the fullpath
-        currdir = GetCurrentDir( (const char*) arg, plugin_ptr->loader->gamepath, -1);
+        const T* relative = GetCurrentDir(arg, GetGamePathFor(arg), -1);
 
         // If could get the currdir, set up some stuff and go ahead on the translation
         // For SetDir, if currdir is empty, that means it should chdir into base dir, so don't touch it
-        if(currdir && (!bSetDir || currdir[0] != 0))
+        if(relative && (!bSetDir || relative[0] != 0))
         {
-            arg = (T*) currdir;
+            arg = relative;
             currdir = 0;
             bCheckModules = true;
         }
@@ -102,7 +116,9 @@ inline void path_translator_base::CallInfo::TranslatePathForMainExecutable(const
     // ...if not, try on the ASI paths or cleo paths
     if(type == AR_PATH_INE && !IsPath(arg))
     {
-        //
+        // Remember the original path so it can be restored if no mod wants it.
+        const T* const originalArg = arg;
+
         bool bCheckModules = GetCurrentDir(arg, type, currdir, buffer);
 
         // Check if currdir is alright
@@ -168,6 +184,22 @@ inline void path_translator_base::CallInfo::TranslatePathForMainExecutable(const
                 // https://github.com/cleolibrary/CLEO5/issues/589
                 if(plugin_ptr->cast<ThePlugin>().IsCLEO5())
                     CheckCleoFolder();
+
+                // CLEO folder is  not necessarily in the game root anymore, so we strip "<cleo folder>"
+                // from path and probe the rest relative to "cleo" folder inside the mod folder.
+                if(!bSet && plugin_ptr->cast<ThePlugin>().IsCLEO5())
+                {
+                    const std::basic_string<T> cleoRelative = GetPathInsideCleoFolder(originalArg);
+
+                    if(!cleoRelative.empty())
+                    {
+                        arg     = cleoRelative.c_str();
+                        currdir = "cleo";
+
+                        CheckCleoScripts();
+                        CheckASI();
+                    }
+                }
             }
             else
             {
@@ -175,6 +207,10 @@ inline void path_translator_base::CallInfo::TranslatePathForMainExecutable(const
                 CheckASI();
                 CheckCleoScripts();
             }
+
+            // Nothing wanted to translate this path, so put the original absolute path back.
+            // Leaving it relative makes the Win32 profile APIs resolve it against the Windows directory
+            if(!bSet) arg = originalArg;
         }
     }
 }
