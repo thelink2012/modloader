@@ -85,6 +85,65 @@ namespace modloader
 
 
     /*
+     *  strnicmp
+     *      Case insensitive comparison of the first @num characters, for both character types
+     */
+    inline int strnicmp(const char* a, const char* b, size_t num)       { return ::_strnicmp(a, b, num); }
+    inline int strnicmp(const wchar_t* a, const wchar_t* b, size_t num) { return ::_wcsnicmp(a, b, num); }
+
+
+    /*
+     *  ToWide
+     *      Converts a narrow (ANSI) string to wide, using CP_ACP -- the same conversion the ANSI Win32 APIs perform.
+     */
+    inline std::wstring ToWide(const std::string& narrow)
+    {
+        std::wstring result(narrow.size(), L'\0');
+        if(!narrow.empty())
+            MultiByteToWideChar(CP_ACP, 0, narrow.c_str(), (int) narrow.size(), &result[0], (int) result.size());
+        return result;
+    }
+
+
+    /*
+     *  GetPathRelativeTo
+     *      If @path is inside @base, returns a pointer to the part after it, otherwise null. 
+     *      @base may or may not end with a path separator
+     *      Both paths must be in the same form (both absolute, or both relative to the same base).
+     */
+    template<class T>
+    inline const T* GetPathRelativeTo(const std::basic_string<T>& path, const std::basic_string<T>& base)
+    {
+        const size_t num = base.size();
+
+        if(!num || path.size() < num || strnicmp(path.c_str(), base.c_str(), num))
+            return nullptr;
+
+        // A base without a trailing separator needs @path to have one there, otherwise a folder would
+        // also be matched by a longer name starting with it ("cleo" matching "cleofoo")
+        const bool bSeparated = (base[num - 1] == T('\\') || base[num - 1] == T('/'));
+        if(!bSeparated && (path.size() == num || (path[num] != T('\\') && path[num] != T('/'))))
+            return nullptr;
+
+        return path.c_str() + (bSeparated? num : num + 1);
+    }
+
+
+    /*
+     *  MakePathRelativeTo
+     *      Returns @path relative to @base, e.g. ("C:\\game\\cleo", "C:\\game\\") gives "cleo".
+     *      If @path is not inside @base, the path is returned unchanged.
+     */
+    template<class T>
+    inline std::basic_string<T> MakePathRelativeTo(const std::basic_string<T>& path, const std::basic_string<T>& base)
+    {
+        if(const T* relative = GetPathRelativeTo(path, base))
+            return relative;
+        return path;
+    }
+
+
+    /*
      *  MakeSureStringIsDirectory
      *      Makes sure the string @dir is a directory path. If @touchEmpty is true,
      *      dir will be made a directory even when the string is empty.

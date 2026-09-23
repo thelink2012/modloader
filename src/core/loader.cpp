@@ -21,13 +21,6 @@ REGISTER_ML_NULL();
 Loader loader;
 static HINSTANCE hLoaderModule = NULL;
 
-static std::string MakePathRelativeTo(const std::string& path, const std::string& base)
-{
-    if(path.size() >= base.size() && !_strnicmp(path.c_str(), base.c_str(), base.size()))
-        return path.substr(base.size());
-    return path;
-}
-
 /*
  * DllMain
  *      Entry-point
