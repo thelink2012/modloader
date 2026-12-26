@@ -15,7 +15,7 @@
 #define CBM_INTERFACE_VERSION       (0x1)
 
 // The following values should never change for compatibility between shared memories
-#define CBM_NAME                    "GTA_PLUGIN_SDK"    // Name of the mapped memory
+#define CBM_NAME                    "GTA_PLUGIN_SDK"    // Name prefix of the mapped memory (see ControllerName)
 #define CBM_SIZE                    (1024)              // Size of the mapped memory
 #define CBM_DATA_SIZE               (32768)             // Size of the SharedData memory    (32KiB)
 
@@ -164,6 +164,28 @@ class ControllerBlockManager
         HANDLE              hMemory;        // Handle to the mapped memory
         ControllerBlock*    pMemory;        // Pointer to the mapped memory
 
+        // Name of the mapping for THIS process: CBM_NAME + "_" + process id (decimal).
+        // A plain CBM_NAME lives in the session namespace, so a second game process (a restart while the previous one
+        // is still closing, or a second copy of the game) opened the first process' block and used its heap handle and
+        // data pointer, which are addresses in the other process -> access violation inside the plugin.
+        // The block only ever holds per-process pointers, so it must not be shared between processes.
+        static const char* ControllerName()
+        {
+            static char name[sizeof(CBM_NAME) + 16] = { 0 };
+            if(!name[0])
+            {
+                char digits[16]; int n = 0;
+                DWORD pid = GetCurrentProcessId();
+                do { digits[n++] = char('0' + pid % 10); pid /= 10; } while(pid && n < 15);
+                char* out = name;
+                for(const char* c = CBM_NAME; *c; ++c) *out++ = *c;
+                *out++ = '_';
+                while(n) *out++ = digits[--n];
+                *out = 0;
+            }
+            return name;
+        }
+
         // Initialises the shared interface
         void InitialiseInterface()
         {
@@ -194,7 +216,7 @@ class ControllerBlockManager
         void OpenController()
         {
             // Get handle to the mapped memory
-            if(hMemory || (hMemory = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, CBM_NAME)))
+            if(hMemory || (hMemory = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, ControllerName())))
             {
                 // Get the mapped memory pointer
                 this->MapMemory();
@@ -212,7 +234,7 @@ class ControllerBlockManager
         void CreateController()
         {
             // Creates the memory mapping
-            if(hMemory || (hMemory = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE | SEC_COMMIT, 0, CBM_SIZE, CBM_NAME)))
+            if(hMemory || (hMemory = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE | SEC_COMMIT, 0, CBM_SIZE, ControllerName())))
             {
                 // Get the mapped memory pointer
                 this->MapMemory();
@@ -257,7 +279,7 @@ class ControllerBlockManager
             if(this->IsOpen()) return true;
             
             // Open it to check if it exists
-            if(HANDLE hMap = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, CBM_NAME))
+            if(HANDLE hMap = OpenFileMappingA(FILE_MAP_ALL_ACCESS, FALSE, ControllerName()))
             {
                 // Yes, it does, close it and tell that it exists
                 CloseHandle(hMap);
