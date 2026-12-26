@@ -607,6 +607,15 @@ void CAbstractStreaming::Patch()
         // Hook call to CStreaming::RequestModel and do special processing if the entry is related to the abstract streaming
         make_static_hook<rqspecial_hook>([this](rqspecial_hook::func_type RequestModel, int& index, int& flags)
         {
+            // The name is in no img (a script asked for a special model nobody ships): FindItem found nothing, so there
+            // is no stock entry to register or replace. Drop any previous import at this index and let the game do what
+            // it does without us, instead of reading through a null entry.
+            if(pRQSpecialEntry == nullptr)
+            {
+                this->QuickUnimport(index);
+                return RequestModel(index, flags);
+            }
+
             // Before this being called the game built the InfoForModel entry for this index based on the stock entry pRQSpecialEntry
             // Register stock entry, so it can be restored during gameplay if necessary
             {
